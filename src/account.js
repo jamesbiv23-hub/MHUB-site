@@ -33,6 +33,7 @@
     const flush = async () => { if (!batch.length) return; const { error } = await sb.from(TABLE).upsert(batch, { onConflict: 'user_id,path' }); if (error) throw error; batch = []; size = 0; };
     for (const r of rows) { const n = JSON.stringify(r).length; if (batch.length && (size + n > 900000 || batch.length >= 100)) await flush(); batch.push(r); size += n; }
     await flush();
+    L.clearDirty(paths);
   }
   async function fullSync() {
     if (!session || syncing) return; syncing = true; setStatus('Syncing…');
@@ -45,7 +46,8 @@
       remote.forEach(r => { seen.add(r.path); const lt = L.localTs(r.path); if ((+r.ts || 0) >= lt) L.applyRemote({ path: r.path, data: r.data, deleted: r.deleted, ts: +r.ts || 0 }); else toPush.push(r.path); });
       L.allDocs().forEach(d => { if (!seen.has(d.path)) toPush.push(d.path); });
       if (toPush.length) await pushPaths(toPush);
-      L.setOwner(uid); L.commit();
+      L.setOwner(uid); L.clearDirty(L.dirty()); L.commit();
+      ls('mhub-full-v2:' + uid, '1');
       const last = remote.length ? remote[remote.length - 1].updated_at : new Date().toISOString();
       ls(LAST + ':' + uid, last);
       setStatus('Synced');
@@ -213,7 +215,10 @@
       catch (e) { toast('Signed in, but sync failed. Try “Sync now”.'); }
     }
     if (event === 'INITIAL_SESSION' && s) {
-      if (L.owner() === s.user.id) quickPull();
+      if (L.owner() === s.user.id) {
+        if (!ls('mhub-full-v2:' + s.user.id)) { try { await fullSync(); } catch (e) {} }
+        else { const d = L.dirty(); if (d.length) { try { await pushPaths(d); setStatus('Synced'); } catch (e) { setStatus('Offline. Changes save on this device and sync later.'); } } quickPull(); }
+      }
       else { await askAboutDeviceData(); try { await fullSync(); reloadOnce(); } catch (e) {} }
     }
   }
@@ -232,7 +237,7 @@
       renderBtn();
       setTimeout(() => afterAuth(event, s, was), 0);
     });
-    window.addEventListener('focus', quickPull);
+    window.addEventListener('focus', () => { const d = L.dirty(); if (session && d.length) { d.forEach(p => pending.add(p)); schedulePush(); } quickPull(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending.size) schedulePush(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

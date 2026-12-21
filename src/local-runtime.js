@@ -6,9 +6,10 @@
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { store = {}; }
   store.__ts = store.__ts || {};   // full doc path -> last local change (ms)
   store.__del = store.__del || {}; // full doc path -> deletion time (ms)
+  store.__dirty = store.__dirty || {}; // full doc path -> changed locally but not yet uploaded to the account
   let saveTimer = null;
   const writeHooks = [];
-  function touched(fullPath, deleted) { const t = Date.now(); store.__ts[fullPath] = t; if (deleted) store.__del[fullPath] = t; else delete store.__del[fullPath]; writeHooks.forEach(h => h(fullPath)); }
+  function touched(fullPath, deleted) { const t = Date.now(); store.__ts[fullPath] = t; store.__dirty[fullPath] = t; if (deleted) store.__del[fullPath] = t; else delete store.__del[fullPath]; writeHooks.forEach(h => h(fullPath)); }
   function persistNow() { clearTimeout(saveTimer); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { window.dispatchEvent(new CustomEvent('mhub-storage-full')); } }
   function persist() {
     clearTimeout(saveTimer);
@@ -82,6 +83,8 @@
     },
     doc(p) { const [c, id] = split(p); const d = (store[c] || {})[id]; return d !== undefined ? { path: p, data: d, deleted: false, ts: store.__ts[p] || 0 } : store.__del[p] ? { path: p, data: null, deleted: true, ts: store.__del[p] } : null; },
     localTs(p) { return store.__ts[p] || 0; },
+    dirty() { return Object.keys(store.__dirty || {}); },
+    clearDirty(paths) { paths.forEach(p => { delete store.__dirty[p]; }); persistNow(); },
     // apply a remote row without marking it as a local change
     applyRemote(row) {
       const [c, id] = split(row.path);
@@ -90,7 +93,7 @@
       store.__ts[row.path] = row.ts;
     },
     commit() { persistNow(); Object.keys(store).filter(k => !isMeta(k)).forEach(notify); listeners.forEach(l => l.fire()); },
-    clear() { store = { __ts: {}, __del: {} }; try { localStorage.removeItem(KEY); } catch (e) {} listeners.forEach(l => l.fire()); }
+    clear() { store = { __ts: {}, __del: {}, __dirty: {} }; try { localStorage.removeItem(KEY); } catch (e) {} listeners.forEach(l => l.fire()); }
   };
   const downloads = {
     async save({ filename, data }) {
