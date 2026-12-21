@@ -593,6 +593,8 @@ td.num, th.num { text-align: right; }
 .exam-top .clock { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent-ink) 14%, transparent); }
 .exam-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 420px; }
 @media (max-width: 760px) { .exam-body { grid-template-columns: minmax(0,1fr); } }
+.exam-body.solo { grid-template-columns: minmax(0,1fr); }
+.exam-body.solo .exam-q { max-width: 760px; }
 .exam-passage { padding: 18px 20px; border-right: 1px solid var(--border); overflow-y: auto; max-height: 70vh; font-size: 15px; line-height: 1.65; }
 @media (max-width: 760px) { .exam-passage { border-right: none; border-bottom: 1px solid var(--border); max-height: 46vh; } }
 .exam-passage p { margin: 0 0 12px; }
@@ -1045,7 +1047,7 @@ td.num, th.num { text-align: right; }
     el.innerHTML = `<div class="card"><div class="spread"><div><p class="h2">Practice sets</p><p class="hint" style="margin-top:2px">Original passage-based sets written in the style of the real exam: timed, with highlight, strike-through and review. Misses are logged to your trap log automatically.</p></div>
         <div class="row">${tot ? `<span class="pill">${Math.round(ok / tot * 100)}% correct · ${tot} answered</span>` : ''}<span class="pill">${done}/${PR.bank.sets.length} sets done</span></div></div></div>
       <div class="chips" id="pr-filter"></div>
-      <div class="card">${sets.map(s => { const at = attemptsFor(s.id), best = at.reduce((m, a) => Math.max(m, a.score || 0), -1); return `<div class="pr-set"><div style="min-width:0"><div class="row" style="gap:6px;margin-bottom:4px">${sectionTag(s.section)}<span class="hint">${esc(s.topic || '')}</span></div><div class="t">${esc(s.title)}</div><div class="meta">${s.questions.length} questions · ${s.minutes || Math.round(s.questions.length * 1.7)} min${at.length ? ` · best ${best}/${s.questions.length} · ${at.length} attempt${at.length > 1 ? 's' : ''}` : ''}</div></div><button class="btn ${at.length ? 'ghost' : ''} sm" data-start="${esc(s.id)}">${at.length ? 'Retake' : 'Start'}</button></div>`; }).join('') || '<p class="empty">No sets in this section yet.</p>'}</div>
+      <div class="card">${sets.map(s => { const at = attemptsFor(s.id), best = at.reduce((m, a) => Math.max(m, a.score || 0), -1); return `<div class="pr-set"><div style="min-width:0"><div class="row" style="gap:6px;margin-bottom:4px">${sectionTag(s.section)}<span class="hint">${esc(s.topic || '')}</span></div><div class="t">${esc(s.title)}</div><div class="meta">${s.passage && s.passage.length ? '' : 'Standalone · '}${s.questions.length} questions · ${s.minutes || Math.round(s.questions.length * 1.7)} min${at.length ? ` · best ${best}/${s.questions.length} · ${at.length} attempt${at.length > 1 ? 's' : ''}` : ''}</div></div><button class="btn ${at.length ? 'ghost' : ''} sm" data-start="${esc(s.id)}">${at.length ? 'Retake' : 'Start'}</button></div>`; }).join('') || '<p class="empty">No sets in this section yet.</p>'}</div>
       <p class="hint">New sets are added every week.</p>`;
     chipRow($('pr-filter'), [['all', 'All sections'], ...Object.keys(SECTIONS).map(k => [k, SECTIONS[k].label])], PR.filter, k => { PR.filter = k; renderPractice(); });
     el.querySelectorAll('[data-start]').forEach(b => b.addEventListener('click', () => startRun(b.dataset.start)));
@@ -1105,8 +1107,8 @@ td.num, th.num { text-align: right; }
       const no = $('ex-end-no'); if (no) no.addEventListener('click', () => { r.confirmEnd = false; renderPractice(); });
     } else {
       const q = set.questions[r.idx];
-      el.innerHTML = `<div class="exam">${top}<div class="exam-body"><div class="exam-passage" id="ex-passage">${r.html}</div>
-        <div class="exam-q"><div class="hint">Question ${r.idx + 1} of ${n}</div><div class="stem">${esc(q.stem)}</div>
+      el.innerHTML = `<div class="exam">${top}<div class="exam-body ${set.passage && set.passage.length ? '' : 'solo'}">${set.passage && set.passage.length ? `<div class="exam-passage" id="ex-passage">${r.html}</div>` : ''}
+        <div class="exam-q"><div class="hint">Question ${r.idx + 1} of ${n}</div>${q.context ? `<div class="exam-passage" style="max-height:none;border:none;padding:0">${q.context.map(p => typeof p === 'string' ? `<p>${esc(p)}</p>` : p.table ? `<table><caption>${esc(p.table.caption || '')}</caption><thead><tr>${p.table.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${p.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '').join('')}</div>` : ''}<div class="stem">${esc(q.stem)}</div>
         <div class="stack" style="gap:8px" role="radiogroup">${q.choices.map((c, i) => `<div class="opt ${r.answers[r.idx] === i ? 'sel' : ''} ${r.strikes[r.idx].includes(i) ? 'struck' : ''}" data-opt="${i}" role="radio" tabindex="0" aria-checked="${r.answers[r.idx] === i}"><span class="ltr">${'ABCD'[i]}</span><span class="txt">${esc(c)}</span><button type="button" class="strike" data-strike="${i}" title="Cross out this choice">${r.strikes[r.idx].includes(i) ? 'Undo' : 'Strike'}</button></div>`).join('')}</div></div></div>
         <div class="exam-foot"><button class="btn ghost sm" id="ex-prev" ${r.idx ? '' : 'disabled'}>Previous</button><button class="btn ghost sm" id="ex-nav">Navigation</button><button class="btn sm" id="ex-next">${r.idx < n - 1 ? 'Next' : 'Review'}</button></div></div>`;
       el.querySelectorAll('[data-opt]').forEach(o => {
@@ -1120,7 +1122,7 @@ td.num, th.num { text-align: right; }
       $('ex-next').addEventListener('click', () => { saveHighlights(); if (r.idx < n - 1) r.idx++; else { r.mode = 'review'; r.reviewFilter = 'all'; } renderPractice(); });
       $('ex-nav').addEventListener('click', () => { saveHighlights(); r.mode = 'review'; r.reviewFilter = 'all'; renderPractice(); });
       $('ex-flag').addEventListener('click', () => { saveHighlights(); r.flags[r.idx] = !r.flags[r.idx]; renderPractice(); });
-      const pas = $('ex-passage'); pas.addEventListener('mouseup', () => { if (r.hl) highlightSelection(); }); pas.addEventListener('touchend', () => { if (r.hl) setTimeout(highlightSelection, 50); });
+      const pas = $('ex-passage'); if (pas) pas.addEventListener('mouseup', () => { if (r.hl) highlightSelection(); }); if (pas) pas.addEventListener('touchend', () => { if (r.hl) setTimeout(highlightSelection, 50); });
     }
     $('ex-hl').addEventListener('mousedown', e => e.preventDefault());
     $('ex-hl').addEventListener('click', () => { if (!highlightSelection()) { r.hl = !r.hl; saveHighlights(); renderPractice(); if (r.hl) toast('Highlight on: select text in the passage'); } });
