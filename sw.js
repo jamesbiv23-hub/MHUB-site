@@ -1,6 +1,6 @@
 // MHUB offline support: keeps the app working without internet and loads fast.
 // Pages and data files: network first (so updates show up), cached copy when offline.
-const CACHE = 'mhub-v5';
+const CACHE = 'mhub-v6';
 const SHELL = ['./', 'index.html', 'app.html', 'config.js', 'questions.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

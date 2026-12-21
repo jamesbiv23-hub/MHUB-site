@@ -6,7 +6,8 @@
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase && L);
   const TABLE = 'mhub_docs';
   const LAST = 'mhub-last-sync';
-  let sb = null, session = null, pushTimer = null, syncing = false;
+  const MHUB_VERSION = '2026.12.21-c';
+  let sb = null, session = null, pushTimer = null, syncing = false, syncStart = 0;
   const pending = new Set();
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +37,9 @@
     L.clearDirty(paths);
   }
   async function fullSync() {
-    if (!session || syncing) return; syncing = true; setStatus('Syncing…');
+    if (!session) return { pulled: 0, pushed: 0 };
+    if (syncing && Date.now() - syncStart < 90000) return { busy: true, pulled: 0, pushed: 0 };
+    syncing = true; syncStart = Date.now(); setStatus('Syncing…');
     try {
       const uid = session.user.id;
       const owner = L.owner();
@@ -169,8 +172,8 @@
       <div class="hint" style="font-size:13px">${esc(u.email)}</div>
       <div class="msg" id="acct-msg">Your mistakes, scores, flashcards, topics and plan sync to this account on every device you sign in on.</div>
       <div class="row"><button class="btn ghost" id="acct-sync">Sync now</button><button class="btn" id="acct-out">Sign out</button></div>
-      <p class="hint" style="font-size:12px">Signing out removes MHUB’s copy from this browser. Everything stays in your account.</p>`);
-    $('acct-sync').addEventListener('click', async () => { const m = $('acct-msg'); m.textContent = 'Syncing…'; try { const r = await fullSync(); m.textContent = `Up to date. Pulled ${r.pulled}, sent ${r.pushed}.`; } catch (e) { m.className = 'msg err'; m.textContent = friendly(e); } });
+      <p class="hint" style="font-size:12px">Signing out removes MHUB’s copy from this browser. Everything stays in your account.</p><p class="hint" style="font-size:11px">Version ${MHUB_VERSION}</p>`);
+    $('acct-sync').addEventListener('click', async () => { const m = $('acct-msg'); m.textContent = 'Syncing…'; try { const r = await fullSync(); m.textContent = r.busy ? 'A sync is already running. Give it a minute.' : `Up to date. Pulled ${r.pulled}, sent ${r.pushed}.`; } catch (e) { m.className = 'msg err'; m.textContent = friendly(e); } });
     $('acct-out').addEventListener('click', async () => {
       try { if (pending.size) await pushPaths([...pending]); } catch (e) {}
       await sb.auth.signOut(); L.clear(); closeModal(); location.reload();
