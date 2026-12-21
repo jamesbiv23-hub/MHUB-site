@@ -157,10 +157,10 @@
   async function pushPaths(paths) {
     const uid = session.user.id;
     const rows = paths.map(p => L.doc(p)).filter(Boolean).map(r => ({ user_id: uid, path: r.path, data: r.deleted ? null : r.data, deleted: r.deleted, ts: r.ts || Date.now() }));
-    for (let i = 0; i < rows.length; i += 200) {
-      const { error } = await sb.from(TABLE).upsert(rows.slice(i, i + 200), { onConflict: 'user_id,path' });
-      if (error) throw error;
-    }
+    let batch = [], size = 0;
+    const flush = async () => { if (!batch.length) return; const { error } = await sb.from(TABLE).upsert(batch, { onConflict: 'user_id,path' }); if (error) throw error; batch = []; size = 0; };
+    for (const r of rows) { const n = JSON.stringify(r).length; if (batch.length && (size + n > 900000 || batch.length >= 100)) await flush(); batch.push(r); size += n; }
+    await flush();
   }
   async function fullSync() {
     if (!session || syncing) return; syncing = true; setStatus('Syncing…');
@@ -326,27 +326,33 @@
     });
   }
 
+  async function afterAuth(event, s, was) {
+    if (event === 'PASSWORD_RECOVERY') return openNewPassword();
+    if (event === 'SIGNED_IN' && !was) {
+      closeModal();
+      await askAboutDeviceData();
+      try { const r = await fullSync(); if (r && (r.pulled || r.pushed)) { toast('Signed in. Your MHUB is synced.'); setTimeout(() => location.reload(), 500); } else toast('Signed in'); }
+      catch (e) { toast('Signed in, but sync failed. Try “Sync now”.'); }
+    }
+    if (event === 'INITIAL_SESSION' && s) {
+      if (L.owner() === s.user.id) quickPull();
+      else { await askAboutDeviceData(); try { await fullSync(); location.reload(); } catch (e) {} }
+    }
+  }
+
   // ---------- boot ----------
   function start() {
     if (!enabled) return; // no config yet: MHUB stays device-only
     sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     injectUI();
     L.onWrite(p => { if (session) { pending.add(p); schedulePush(); } });
-    sb.auth.onAuthStateChange(async (event, s) => {
+    // Supabase holds an auth lock while this callback runs; calling the database from inside it deadlocks.
+    // So the callback only records the session, and the real work runs right after it returns.
+    sb.auth.onAuthStateChange((event, s) => {
       const was = session; session = s;
       if (s) L.setName((s.user.user_metadata || {}).name || '');
       renderBtn();
-      if (event === 'PASSWORD_RECOVERY') return openNewPassword();
-      if (event === 'SIGNED_IN' && !was) {
-        closeModal();
-        await askAboutDeviceData();
-        try { const r = await fullSync(); if (r && (r.pulled || r.pushed)) { toast('Signed in. Your MHUB is synced.'); setTimeout(() => location.reload(), 500); } else toast('Signed in'); }
-        catch (e) { toast('Signed in, but sync failed. Try “Sync now”.'); }
-      }
-      if (event === 'INITIAL_SESSION' && s) {
-        if (L.owner() === s.user.id) quickPull();
-        else { await askAboutDeviceData(); try { await fullSync(); location.reload(); } catch (e) {} }
-      }
+      setTimeout(() => afterAuth(event, s, was), 0);
     });
     window.addEventListener('focus', quickPull);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending.size) schedulePush(); });
