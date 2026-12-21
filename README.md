@@ -18,3 +18,7 @@ MHUB is an independent study tool and is not affiliated with or endorsed by the 
 - `src/account.js`: email/password accounts and two-way sync between the browser copy and the account.
 - `config.js`: Supabase project URL + anon key. Empty = accounts off (device-only mode).
 - `supabase/schema.sql`: the database table and row-level-security rules. Run once in the Supabase SQL editor.
+
+## Install as an app
+- `manifest.webmanifest` + `icons/`: lets browsers install MHUB as a desktop/phone app (own window and icon).
+- `sw.js`: offline support. Pages and data load from the network first, with a cached copy when offline. Supabase requests are never cached.

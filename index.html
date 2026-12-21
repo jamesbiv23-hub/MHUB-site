@@ -10,7 +10,15 @@
 <meta name="twitter:card" content="summary">
 <meta name="google-site-verification" content="YlTYx9haS3CVxEYQOH26EtLfGfyWfpSl_PXNy21O85I" />
 <link rel="canonical" href="https://jamesbiv23-hub.github.io/MHUB-site/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312151C'/%3E%3Ctext x='32' y='44' font-family='Arial Black,Arial' font-size='34' font-weight='900' text-anchor='middle' fill='%23fff'%3EM%3C/text%3E%3Ccircle cx='50' cy='42' r='4' fill='%232F5BEA'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12151C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MHUB">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 
 <meta name="description" content="MHUB is an AI MCAT study hub that personalizes itself to you: a tutor that knows your mistakes, a trap log, spaced-repetition flashcards with Anki import, a topic map, score tracking and a countdown plan.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -181,7 +189,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
     <div class="eyebrow">AI MCAT study hub</div>
     <h1>Every miss becomes a <em>rule</em>.</h1>
     <p class="lede">MHUB learns how you study, names the trap behind every question you get wrong, and turns it into a habit. Tutor, flashcards, topic map and score plan in one place, set up around you by AI.</p>
-    <div class="cta-row"><a class="btn hub-link" href="#">Create your MHUB <span class="arr">→</span></a><a class="btn ghost" href="#demo">Try a trap question</a><span class="cta-note">Free. No account needed to start.</span></div>
+    <div class="cta-row"><a class="btn hub-link" href="#">Create your MHUB <span class="arr">→</span></a><a class="btn ghost" href="#demo">Try a trap question</a><a class="btn ghost" href="#install" id="install-btn">Install on your computer</a><span class="cta-note">Free. No account needed to start.</span></div>
 
     <div class="ruler-card" aria-label="Score target picker">
       <div class="ruler-head"><div><div class="q">Drag to your target score</div><div class="val" id="tval">515</div></div><div class="q" id="tnote" style="text-align:right;max-width:30ch"></div></div>
@@ -253,6 +261,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       <details><summary>Who can see my data?</summary><p>Only you. In the web app your data is saved in your own browser, not on a server. Use Plan → Download backup to move it to another device.</p></details>
       <details><summary>Can I bring my Anki deck?</summary><p>Yes. Export it from Anki as "Notes in Plain Text (.txt)" and import it in the Flashcards tab. Reviews use spaced repetition inside MHUB.</p></details>
       <details><summary>Does it include AAMC or UWorld questions?</summary><p>No. MHUB works alongside the practice you already use. The tutor writes original MCAT-style questions, and your log stores your own notes on what you missed.</p></details>
+      <details id="install"><summary>Can I install MHUB on my computer?</summary><p>Yes. MHUB installs like an app: its own icon in your Dock or Start menu, its own window, and it keeps working offline.</p><p><b>Chrome or Edge (Mac, Windows, Chromebook):</b> open MHUB, then click the install icon at the right end of the address bar, or the ⋮ menu → <b>Cast, save and share</b> → <b>Install page as app</b>.<br><b>Safari on Mac:</b> open MHUB, then <b>File → Add to Dock</b>.<br><b>iPhone or iPad:</b> Safari → Share → <b>Add to Home Screen</b>.<br><b>Android:</b> Chrome ⋮ menu → <b>Install app</b>.</p></details>
       <details><summary>Does it work on my phone?</summary><p>Yes. MHUB works in any modern browser on phone, tablet or computer.</p></details>
     </div>
   </div></section>
@@ -271,6 +280,13 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   const HUB = 'app.html';
   document.querySelectorAll('.hub-link').forEach(a => { a.href = HUB; });
   document.getElementById('yr').textContent = new Date().getFullYear();
+  // Install as an app
+  let deferred = null; const ib = document.getElementById('install-btn');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) ib.hidden = true;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ib.textContent = 'Install MHUB app'; });
+  ib.addEventListener('click', async e => { if (!deferred) { const d = document.getElementById('install'); if (d) d.open = true; return; } e.preventDefault(); deferred.prompt(); const r = await deferred.userChoice; deferred = null; if (r.outcome === 'accepted') ib.hidden = true; });
+  addEventListener('appinstalled', () => { ib.hidden = true; });
 
   // ---- score ruler ----
   const MIN = 472, MAX = 528;

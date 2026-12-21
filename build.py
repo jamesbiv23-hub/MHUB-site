@@ -27,7 +27,15 @@ head = f'''<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MHUB App · Your MCAT study hub</title>
 <meta name="description" content="Your MHUB: trap log, spaced-repetition flashcards, topic map, score trend and study plan for the MCAT.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312151C'/%3E%3Ctext x='32' y='44' font-family='Arial Black,Arial' font-size='34' font-weight='900' text-anchor='middle' fill='%23fff'%3EM%3C/text%3E%3Ccircle cx='50' cy='42' r='4' fill='%232F5BEA'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12151C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MHUB">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {{}}));</script>
 <style>[hidden]{{display:none!important}}body{{margin:0}}img{{max-width:100%}}:root{{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}}</style>
 <script>
 {runtime}
@@ -36,6 +44,17 @@ head = f'''<!doctype html>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {account}
+</script>
+<script>
+addEventListener('beforeinstallprompt', e => {{
+  e.preventDefault(); const ev = e;
+  const add = () => {{ const row = document.querySelector('header.top .row'); if (!row || document.getElementById('install-app')) return;
+    const b = document.createElement('button'); b.id = 'install-app'; b.type = 'button'; b.className = 'pill'; b.style.cursor = 'pointer'; b.style.background = 'transparent'; b.textContent = 'Install app';
+    b.addEventListener('click', async () => {{ ev.prompt(); const r = await ev.userChoice; if (r.outcome === 'accepted') b.remove(); }});
+    row.prepend(b); }};
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', add) : add();
+}});
+addEventListener('appinstalled', () => {{ const b = document.getElementById('install-app'); if (b) b.remove(); }});
 </script>
 </head>
 <body>
