@@ -6,6 +6,7 @@ root = pathlib.Path(__file__).parent
 body = (root / 'src/hub-body.html').read_text()
 runtime = (root / 'src/local-runtime.js').read_text()
 account = (root / 'src/account.js').read_text()
+folder = (root / 'src/folder-link.js').read_text()
 CLAUDE_HUB = 'https://claude.ai/artifact/XnXFUXoPTjgZAcDm5YoZfx'
 swaps = {
     '<title>MHUB</title>': '',
@@ -44,6 +45,9 @@ head = f'''<!doctype html>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {account}
+</script>
+<script>
+{folder}
 </script>
 <script>
 addEventListener('beforeinstallprompt', e => {{
