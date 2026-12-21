@@ -138,7 +138,7 @@
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase && L);
   const TABLE = 'mhub_docs';
   const LAST = 'mhub-last-sync';
-  const MHUB_VERSION = '2026.12.21-c';
+  const MHUB_VERSION = '2026.12.21-d';
   let sb = null, session = null, pushTimer = null, syncing = false, syncStart = 0;
   const pending = new Set();
   const $ = id => document.getElementById(id);
@@ -397,9 +397,31 @@
   const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 
   async function db() { return window.claude.use('db'); }
+  // screenshots referenced by inbox items: read from inbox/, store in the app, then move into shots/
+  let shotCache = {}, shotFiles = new Set();
+  async function takeShots(list) {
+    if (!Array.isArray(list) || !window.MHUB_SHOTS) return [];
+    const inbox = await dir.getDirectoryHandle('inbox', { create: true }), out = [];
+    for (const raw of list) {
+      const o = typeof raw === 'string' ? { file: raw } : (raw || {}); const name = String(o.file || '').split('/').pop();
+      if (!name || !/\.(png|jpe?g|gif|webp|heic)$/i.test(name)) continue;
+      const kind = o.kind === 'passage' ? 'passage' : 'question';
+      try {
+        if (!shotCache[name]) { let fh; try { fh = await inbox.getFileHandle(name); } catch (e) { const sd = await dir.getDirectoryHandle('shots', { create: true }); fh = await sd.getFileHandle(name); } shotCache[name] = await window.MHUB_SHOTS.put(await fh.getFile(), name); shotFiles.add(name); }
+        out.push({ id: shotCache[name], kind });
+      } catch (e) {}
+    }
+    return out;
+  }
+  async function moveShots() {
+    if (!shotFiles.size) return;
+    const inbox = await dir.getDirectoryHandle('inbox', { create: true }), sd = await dir.getDirectoryHandle('shots', { create: true });
+    for (const name of shotFiles) { try { const f = await (await inbox.getFileHandle(name)).getFile(); const w = await (await sd.getFileHandle(name, { create: true })).createWritable(); await w.write(f); await w.close(); await inbox.removeEntry(name); } catch (e) {} }
+    shotFiles = new Set();
+  }
   async function importItem(d, it) {
     const t = it && it.type;
-    if (t === 'mistake' && it.data && it.data.lesson) { const x = { date: new Date().toISOString(), loggedBy: 'claude', ...it.data }; await d.collection(base + '/hub/mistakes').doc('f' + uid()).set(x); return 'mistake'; }
+    if (t === 'mistake' && it.data && it.data.lesson) { const x = { date: new Date().toISOString(), loggedBy: 'claude', ...it.data }; if (x.shots) x.shots = await takeShots(x.shots); await d.collection(base + '/hub/mistakes').doc('f' + uid()).set(x); return 'mistake'; }
     if (t === 'score' && it.data) { const x = it.data; if (['cp', 'cars', 'bb', 'ps'].every(k => +x[k] >= 118 && +x[k] <= 132)) { await d.collection(base + '/hub/scores').doc('s' + uid()).set({ date: new Date().toISOString().slice(0, 10), source: 'aamc', ...x, cp: +x.cp, cars: +x.cars, bb: +x.bb, ps: +x.ps }); return 'score'; } return null; }
     if (t === 'cards' && Array.isArray(it.cards) && it.cards.length) {
       const deck = it.deck || 'From Claude', now = Date.now(), cards = {};
@@ -418,7 +440,9 @@
       if (h.kind !== 'file' || !/\.json$/i.test(name)) continue;
       const text = await (await h.getFile()).text();
       let items; try { const j = JSON.parse(text); items = Array.isArray(j) ? j : [j]; } catch (e) { continue; }
+      shotCache = {};
       for (const it of items) { try { if (await importItem(d, it)) n++; } catch (e) {} }
+      await moveShots();
       const copy = await done.getFileHandle(name, { create: true }); const w = await copy.createWritable(); await w.write(text); await w.close();
       await inbox.removeEntry(name);
     }
@@ -437,7 +461,7 @@
   async function writeReadme() {
     try { await dir.getFileHandle('README.txt'); return; } catch (e) {}
     const fh = await dir.getFileHandle('README.txt', { create: true }), w = await fh.createWritable();
-    await w.write(`MHUB folder\n\nmhub-data.json  Fresh copy of your MHUB data, rewritten by the app.\ninbox/          Drop .json files here; MHUB imports them when it's open or next opened, then moves them to inbox/imported/.\n\nInbox item shapes (one object or an array):\n{"type":"mistake","data":{"section":"cp|cars|bb|ps","source":"aamc|uworld|jw|mhub|other","exam":"","qnum":"","subtopic":"Kaplan chapter","passageType":"","rootCause":"","missType":"scope|trap|misread|timing|other","confidence":"confident-wrong","trapName":"","sentence":"","lesson":"(required)","heuristic":""}}\n{"type":"score","data":{"label":"AAMC FL 2","date":"YYYY-MM-DD","source":"aamc","cp":127,"cars":126,"bb":128,"ps":129}}\n{"type":"cards","deck":"From Claude","cards":[{"front":"","back":"","topic":"Biochem 2 - Enzymes"}]}\n{"type":"topic","name":"Biochem 2 - Enzymes","mastery":2,"notes":""}\n{"type":"settings","data":{"testDate":"2027-02-12","target":520,"hours":30}}\n`);
+    await w.write(`MHUB folder\n\nmhub-data.json  Fresh copy of your MHUB data, rewritten by the app.\ninbox/          Drop .json files here; MHUB imports them when it's open or next opened, then moves them to inbox/imported/.\n\nInbox item shapes (one object or an array):\n{"type":"mistake","data":{"section":"cp|cars|bb|ps","source":"aamc|uworld|jw|mhub|other","exam":"","qnum":"","subtopic":"Kaplan chapter","passageType":"","rootCause":"","missType":"scope|trap|misread|timing|other","confidence":"confident-wrong","trapName":"","sentence":"","lesson":"(required)","heuristic":"","approach":"","group":"UWorld 28 · P3","shots":[{"file":"uw28-p3-passage.png","kind":"passage"},{"file":"uw28-p3-q14.png","kind":"question"}]}}\n(Put the screenshot files in inbox/ next to the .json. Misses with the same "group" show together; the passage screenshot only needs to be listed once per group. Imported screenshots move to shots/.)\n{"type":"score","data":{"label":"AAMC FL 2","date":"YYYY-MM-DD","source":"aamc","cp":127,"cars":126,"bb":128,"ps":129}}\n{"type":"cards","deck":"From Claude","cards":[{"front":"","back":"","topic":"Biochem 2 - Enzymes"}]}\n{"type":"topic","name":"Biochem 2 - Enzymes","mastery":2,"notes":""}\n{"type":"settings","data":{"testDate":"2027-02-12","target":520,"hours":30}}\n`);
     await w.close();
   }
   async function run(force) {
@@ -612,6 +636,13 @@ details.logger[open] summary::before { content: "− "; }
 details.logger[open] summary { margin-bottom: 12px; }
 .entries { display: flex; flex-direction: column; gap: 9px; }
 .entry { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); min-width: 0; }
+.pgroup { border: 1px solid var(--border); border-radius: 14px; padding: 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pgroup-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.shots img { height: 88px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border); cursor: zoom-in; object-fit: cover; background: var(--surface); }
+.shots .noshot { font-size: 12px; color: var(--muted, #888); border: 1px dashed var(--border); border-radius: 8px; padding: 8px; }
+#lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; z-index: 999; padding: 16px; cursor: zoom-out; }
+#lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; background: #fff; }
 .entry-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 6px; }
 .entry-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0; }
 .entry .ex { font-size: 13px; font-weight: 550; }
@@ -879,6 +910,10 @@ td.num, th.num { text-align: right; }
         <div class="full"><label for="m-trap">Trap name (short)</label><input id="m-trap" placeholder="True statement, wrong mechanism"></div>
         <div class="full"><label for="m-sentence">Key line / evidence</label><textarea id="m-sentence" placeholder="Quote or paraphrase the line that decides it"></textarea></div>
         <div class="full"><label for="m-lesson">Lesson</label><input id="m-lesson" placeholder="What actually went wrong"></div>
+        <div class="full"><label for="m-group">Passage group (optional)</label><input id="m-group" placeholder="UWorld block 28 · P3 (misses with the same group show together)"></div>
+        <div class="full"><label for="m-approach">Approach (how you attacked it)</label><input id="m-approach" placeholder="Skimmed the passage, went straight to the figure…"></div>
+        <div><label for="m-pshot">Passage screenshot(s)</label><input id="m-pshot" type="file" accept="image/*" multiple></div>
+        <div><label for="m-qshot">Question screenshot(s)</label><input id="m-qshot" type="file" accept="image/*" multiple></div>
         <div class="full"><label for="m-heur">Heuristic for next time</label><input id="m-heur" placeholder="Before picking, ask: does this answer explain the mechanism in the passage?"></div>
         <div class="full row"><button class="btn" type="submit" id="m-submit">Save mistake</button><button class="btn ghost" type="button" id="m-cancel" hidden>Cancel edit</button></div>
       </form>
@@ -998,6 +1033,35 @@ td.num, th.num { text-align: right; }
     }
     closeList(); if (code !== null) out += `<pre>${esc(code)}</pre>`;
     return out;
+  }
+
+  // ---------- screenshots (kept in this browser's IndexedDB; folder link also keeps a copy in shots/) ----------
+  const SHOTS = window.MHUB_SHOTS = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('mhub-shots', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+    const urls = {};
+    return {
+      async put(blob, name) { const id = 'img' + uid36() + (name ? '-' + String(name).toLowerCase().replace(/[^a-z0-9.]+/g, '-').slice(-40) : ''); const d = await open(); await new Promise((res, rej) => { const t = d.transaction('s', 'readwrite'); t.objectStore('s').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); return id; },
+      async url(id) { if (urls[id]) return urls[id]; try { const d = await open(); const b = await new Promise(res => { const t = d.transaction('s').objectStore('s').get(id); t.onsuccess = () => res(t.result || null); t.onerror = () => res(null); }); return b ? (urls[id] = URL.createObjectURL(b)) : null; } catch (e) { return null; } }
+    };
+  })();
+  async function filesToShots(input, kind) { const out = []; for (const f of Array.from(input.files || [])) { if (!/^image\//.test(f.type)) continue; out.push({ id: await SHOTS.put(f, f.name), kind }); } input.value = ''; return out; }
+  function shotsOf(m, kind) { return (Array.isArray(m.shots) ? m.shots : []).filter(x => x && x.id && (x.kind || 'question') === kind); }
+  function shotStrip(list) { return list.length ? `<div class="shots">${list.map(x => `<img data-shot="${esc(x.id)}" alt="Screenshot">`).join('')}</div>` : ''; }
+  function groupKey(m) { if (m.group) return String(m.group).trim(); const pm = /\bP\s*(\d+)/i.exec(m.qnum || ''); return m.exam && pm ? `${m.exam} · P${pm[1]}` : ''; }
+  async function hydrateShots(root) {
+    root.querySelectorAll('img[data-shot]').forEach(async img => {
+      const u = await SHOTS.url(img.dataset.shot);
+      if (u) { img.src = u; img.addEventListener('click', () => { const lb = document.createElement('div'); lb.id = 'lightbox'; lb.innerHTML = `<img src="${u}" alt="Screenshot">`; lb.addEventListener('click', () => lb.remove()); document.body.appendChild(lb); }); }
+      else { const sp = document.createElement('span'); sp.className = 'noshot'; sp.textContent = 'Screenshot not on this device'; img.replaceWith(sp); }
+    });
+  }
+  async function attachShots(ids, kind) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.addEventListener('change', async () => {
+      try { const add = await filesToShots(inp, kind); if (!add.length) return; for (const id of ids) { const m = state.mistakes.find(x => x._id === id); if (!m) continue; await col('mistakes').doc(id).update({ shots: [...(Array.isArray(m.shots) ? m.shots : []), ...add] }); } toast(add.length > 1 ? `Added ${add.length} screenshots` : 'Screenshot added'); } catch (e) { toast(errMsg(e)); }
+    });
+    inp.click();
   }
 
   // ---------- state ----------
@@ -1633,7 +1697,7 @@ td.num, th.num { text-align: right; }
   function filtered() {
     const q = state.search.trim().toLowerCase();
     return state.mistakes.filter(m => (state.fSection === 'all' || m.section === state.fSection) && (state.fSource === 'all' || m.source === state.fSource) &&
-      (!q || [m.exam, m.qnum, topicOfMistake(m), m.sentence, m.lesson, m.trapName, m.heuristic, MISS[m.missType], ROOT[m.rootCause]].join(' ').toLowerCase().includes(q)))
+      (!q || [m.exam, m.qnum, m.group, m.approach, topicOfMistake(m), m.sentence, m.lesson, m.trapName, m.heuristic, MISS[m.missType], ROOT[m.rootCause]].join(' ').toLowerCase().includes(q)))
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b._id).localeCompare(String(a._id)));
   }
   function renderLog() {
@@ -1649,18 +1713,31 @@ td.num, th.num { text-align: right; }
     const el = $('entries');
     if (!state.ready) { el.innerHTML = '<p class="empty">Loading your mistakes…</p>'; return; }
     if (!list.length) { el.innerHTML = `<p class="empty">${state.mistakes.length ? 'No mistakes match these filters.' : 'No mistakes yet. Send Claude a screenshot of a missed question, use the Tutor, or log one above.'}</p>`; return; }
-    el.innerHTML = list.map(m => {
+    const entryHtml = m => {
       const extra = m.section === 'cars' ? (m.passageType ? `<span class="tag-o">${esc(PASSAGE[m.passageType] || m.passageType)}</span>` : '') : (m.rootCause ? `<span class="tag-o">${esc(ROOT[m.rootCause] || m.rootCause)}</span>` : '');
-      const del = state.confirmDel === m._id ? `<span class="confirm">Delete this?<button class="btn danger sm" data-act="del-yes" data-id="${esc(m._id)}">Delete</button><button class="btn ghost sm" data-act="del-no">Keep</button></span>` : `<button class="icon-btn" data-act="card" data-id="${esc(m._id)}">Make card</button><button class="icon-btn" data-act="edit" data-id="${esc(m._id)}">Edit</button><button class="icon-btn" data-act="del" data-id="${esc(m._id)}">Delete</button>`;
+      const del = state.confirmDel === m._id ? `<span class="confirm">Delete this?<button class="btn danger sm" data-act="del-yes" data-id="${esc(m._id)}">Delete</button><button class="btn ghost sm" data-act="del-no">Keep</button></span>` : `<button class="icon-btn" data-act="shot" data-id="${esc(m._id)}">Add screenshot</button><button class="icon-btn" data-act="card" data-id="${esc(m._id)}">Make card</button><button class="icon-btn" data-act="edit" data-id="${esc(m._id)}">Edit</button><button class="icon-btn" data-act="del" data-id="${esc(m._id)}">Delete</button>`;
       const rt = m.retest && (m.retest.right || m.retest.wrong) ? ` · retest ${m.retest.right || 0}✓ ${m.retest.wrong || 0}✗` : '';
       return `<article class="entry"><div class="entry-top"><div class="entry-tags">${sectionTag(m.section)}<span class="tag-o">${esc(SOURCES[m.source] || 'Other')}</span><span class="tag-o">${esc(MISS[m.missType] || m.missType || '')}</span>${extra}<span class="ex">${esc(m.exam || '')}${m.qnum ? ' · ' + esc(m.qnum) : ''}</span></div>${state.canWrite ? `<div class="row" style="gap:2px">${del}</div>` : ''}</div>
         ${m.subtopic ? `<p class="meta" style="margin:0 0 6px"><button class="icon-btn" style="padding:0" data-goto="topics" data-topic="${slug(m.subtopic)}">${esc(m.subtopic)}</button></p>` : ''}
+        ${groupKey(m) ? '' : shotStrip(shotsOf(m, 'passage'))}${shotStrip(shotsOf(m, 'question'))}
         ${m.sentence ? `<p class="ev">${esc(m.sentence)}</p>` : ''}
         ${m.trapName ? `<p class="tr"><b class="bad">Trap:</b> ${esc(m.trapName)}</p>` : ''}
         <p class="ls">${esc(m.lesson || '')}</p>
         ${m.heuristic ? `<p class="tr"><b class="good">Next time:</b> ${esc(m.heuristic)}</p>` : ''}
+        ${m.approach ? `<p class="tr"><b>Approach:</b> ${esc(m.approach)}</p>` : ''}
         <p class="meta">${esc(CONF[m.confidence] || '')}${m.ankiCard === 'yes' ? ' · card made' : ''} · ${fmtDate(m.date)}${rt}${m.loggedBy && m.loggedBy !== 'import' ? ' · logged by ' + esc(m.loggedBy) : ''}</p></article>`;
+    };
+    const groups = [], byKey = {};
+    list.forEach(m => { const k = groupKey(m); if (k && byKey[k]) { byKey[k].items.push(m); return; } const g = { key: k, items: [m] }; groups.push(g); if (k) byKey[k] = g; });
+    state.groupIds = {};
+    el.innerHTML = groups.map((g, gi) => {
+      const pshots = [], seen = new Set(); g.items.forEach(m => shotsOf(m, 'passage').forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); pshots.push(x); } }));
+      if (!g.key || (g.items.length < 2 && !pshots.length)) return g.items.map(m => entryHtml(m) + (shotsOf(m, 'passage').length ? '' : '')).join('');
+      state.groupIds[gi] = g.items.map(m => m._id);
+      return `<section class="pgroup"><div class="pgroup-head"><span>${esc(g.key)} <span class="hint">· ${g.items.length} miss${g.items.length > 1 ? 'es' : ''}</span></span>${state.canWrite ? `<button class="icon-btn" data-gshot="${gi}">Add passage screenshot</button>` : ''}</div>${shotStrip(pshots)}${g.items.map(entryHtml).join('')}</section>`;
     }).join('');
+    hydrateShots(el);
+    el.querySelectorAll('[data-gshot]').forEach(b => b.addEventListener('click', () => attachShots(state.groupIds[b.dataset.gshot] || [], 'passage')));
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => onEntryAction(b.dataset.act, b.dataset.id)));
   }
   async function onEntryAction(act, id) {
@@ -1669,6 +1746,7 @@ td.num, th.num { text-align: right; }
     if (act === 'del-yes') { state.confirmDel = null; try { await col('mistakes').doc(id).delete(); toast('Deleted'); } catch (e) { toast(errMsg(e)); } return; }
     const m = state.mistakes.find(x => x._id === id); if (!m) return;
     if (act === 'edit') startEdit(m);
+    if (act === 'shot') { attachShots([id], 'question'); return; }
     if (act === 'card') {
       const front = `${m.trapName ? 'Trap: ' + m.trapName + '\n\n' : ''}${m.sentence || m.lesson}\n\nWhat's the lesson?`;
       const back = `${m.lesson || ''}${m.heuristic ? '\n\nNext time: ' + m.heuristic : ''}`;
@@ -1715,6 +1793,7 @@ td.num, th.num { text-align: right; }
     $('m-miss').value = m.missType || 'other'; $('m-conf').value = m.confidence || 'confident-wrong';
     $('m-root').value = m.rootCause || 'content-gap'; $('m-anki').value = m.ankiCard || 'no';
     $('m-trap').value = m.trapName || ''; $('m-sentence').value = m.sentence || ''; $('m-lesson').value = m.lesson || ''; $('m-heur').value = m.heuristic || '';
+    $('m-group').value = m.group || ''; $('m-approach').value = m.approach || '';
     $('logger').open = true; $('logger-title').textContent = 'Edit mistake'; $('m-submit').textContent = 'Save changes'; $('m-cancel').hidden = false;
     $('logger').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -1724,9 +1803,12 @@ td.num, th.num { text-align: right; }
     e.preventDefault(); if (!db) return toast('Saving isn’t available in this view');
     const sec = $('m-section').value, cars = sec === 'cars';
     if (!$('m-lesson').value.trim()) { toast('Add a lesson so this one is worth reviewing'); return $('m-lesson').focus(); }
-    const body = { section: sec, source: $('m-source').value, exam: $('m-exam').value.trim(), qnum: $('m-qnum').value.trim(), subtopic: cars ? '' : $('m-subtopic').value, passageType: cars ? $('m-passage').value : '', rootCause: cars ? '' : $('m-root').value, ankiCard: cars ? '' : $('m-anki').value, missType: $('m-miss').value, confidence: $('m-conf').value, trapName: $('m-trap').value.trim(), sentence: $('m-sentence').value.trim(), lesson: $('m-lesson').value.trim(), heuristic: $('m-heur').value.trim() };
+    const body = { section: sec, source: $('m-source').value, exam: $('m-exam').value.trim(), qnum: $('m-qnum').value.trim(), subtopic: cars ? '' : $('m-subtopic').value, passageType: cars ? $('m-passage').value : '', rootCause: cars ? '' : $('m-root').value, ankiCard: cars ? '' : $('m-anki').value, missType: $('m-miss').value, confidence: $('m-conf').value, trapName: $('m-trap').value.trim(), sentence: $('m-sentence').value.trim(), lesson: $('m-lesson').value.trim(), heuristic: $('m-heur').value.trim(), group: $('m-group').value.trim(), approach: $('m-approach').value.trim() };
     $('m-submit').disabled = true;
-    try { if (state.editing) { await col('mistakes').doc(state.editing).update(body); toast('Saved changes'); } else { body.date = new Date().toISOString(); body.loggedBy = 'you'; await col('mistakes').doc('u' + uid36()).set(body); toast('Logged'); } resetForm(); }
+    try {
+      const newShots = [...await filesToShots($('m-pshot'), 'passage'), ...await filesToShots($('m-qshot'), 'question')];
+      if (newShots.length) { const prev = state.editing ? (state.mistakes.find(x => x._id === state.editing) || {}).shots : null; body.shots = [...(Array.isArray(prev) ? prev : []), ...newShots]; }
+      if (state.editing) { await col('mistakes').doc(state.editing).update(body); toast('Saved changes'); } else { body.date = new Date().toISOString(); body.loggedBy = 'you'; await col('mistakes').doc('u' + uid36()).set(body); toast('Logged'); } resetForm(); }
     catch (err) { toast(errMsg(err)); }
     $('m-submit').disabled = false;
   });

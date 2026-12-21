@@ -15,9 +15,31 @@
   const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 
   async function db() { return window.claude.use('db'); }
+  // screenshots referenced by inbox items: read from inbox/, store in the app, then move into shots/
+  let shotCache = {}, shotFiles = new Set();
+  async function takeShots(list) {
+    if (!Array.isArray(list) || !window.MHUB_SHOTS) return [];
+    const inbox = await dir.getDirectoryHandle('inbox', { create: true }), out = [];
+    for (const raw of list) {
+      const o = typeof raw === 'string' ? { file: raw } : (raw || {}); const name = String(o.file || '').split('/').pop();
+      if (!name || !/\.(png|jpe?g|gif|webp|heic)$/i.test(name)) continue;
+      const kind = o.kind === 'passage' ? 'passage' : 'question';
+      try {
+        if (!shotCache[name]) { let fh; try { fh = await inbox.getFileHandle(name); } catch (e) { const sd = await dir.getDirectoryHandle('shots', { create: true }); fh = await sd.getFileHandle(name); } shotCache[name] = await window.MHUB_SHOTS.put(await fh.getFile(), name); shotFiles.add(name); }
+        out.push({ id: shotCache[name], kind });
+      } catch (e) {}
+    }
+    return out;
+  }
+  async function moveShots() {
+    if (!shotFiles.size) return;
+    const inbox = await dir.getDirectoryHandle('inbox', { create: true }), sd = await dir.getDirectoryHandle('shots', { create: true });
+    for (const name of shotFiles) { try { const f = await (await inbox.getFileHandle(name)).getFile(); const w = await (await sd.getFileHandle(name, { create: true })).createWritable(); await w.write(f); await w.close(); await inbox.removeEntry(name); } catch (e) {} }
+    shotFiles = new Set();
+  }
   async function importItem(d, it) {
     const t = it && it.type;
-    if (t === 'mistake' && it.data && it.data.lesson) { const x = { date: new Date().toISOString(), loggedBy: 'claude', ...it.data }; await d.collection(base + '/hub/mistakes').doc('f' + uid()).set(x); return 'mistake'; }
+    if (t === 'mistake' && it.data && it.data.lesson) { const x = { date: new Date().toISOString(), loggedBy: 'claude', ...it.data }; if (x.shots) x.shots = await takeShots(x.shots); await d.collection(base + '/hub/mistakes').doc('f' + uid()).set(x); return 'mistake'; }
     if (t === 'score' && it.data) { const x = it.data; if (['cp', 'cars', 'bb', 'ps'].every(k => +x[k] >= 118 && +x[k] <= 132)) { await d.collection(base + '/hub/scores').doc('s' + uid()).set({ date: new Date().toISOString().slice(0, 10), source: 'aamc', ...x, cp: +x.cp, cars: +x.cars, bb: +x.bb, ps: +x.ps }); return 'score'; } return null; }
     if (t === 'cards' && Array.isArray(it.cards) && it.cards.length) {
       const deck = it.deck || 'From Claude', now = Date.now(), cards = {};
@@ -36,7 +58,9 @@
       if (h.kind !== 'file' || !/\.json$/i.test(name)) continue;
       const text = await (await h.getFile()).text();
       let items; try { const j = JSON.parse(text); items = Array.isArray(j) ? j : [j]; } catch (e) { continue; }
+      shotCache = {};
       for (const it of items) { try { if (await importItem(d, it)) n++; } catch (e) {} }
+      await moveShots();
       const copy = await done.getFileHandle(name, { create: true }); const w = await copy.createWritable(); await w.write(text); await w.close();
       await inbox.removeEntry(name);
     }
@@ -55,7 +79,7 @@
   async function writeReadme() {
     try { await dir.getFileHandle('README.txt'); return; } catch (e) {}
     const fh = await dir.getFileHandle('README.txt', { create: true }), w = await fh.createWritable();
-    await w.write(`MHUB folder\n\nmhub-data.json  Fresh copy of your MHUB data, rewritten by the app.\ninbox/          Drop .json files here; MHUB imports them when it's open or next opened, then moves them to inbox/imported/.\n\nInbox item shapes (one object or an array):\n{"type":"mistake","data":{"section":"cp|cars|bb|ps","source":"aamc|uworld|jw|mhub|other","exam":"","qnum":"","subtopic":"Kaplan chapter","passageType":"","rootCause":"","missType":"scope|trap|misread|timing|other","confidence":"confident-wrong","trapName":"","sentence":"","lesson":"(required)","heuristic":""}}\n{"type":"score","data":{"label":"AAMC FL 2","date":"YYYY-MM-DD","source":"aamc","cp":127,"cars":126,"bb":128,"ps":129}}\n{"type":"cards","deck":"From Claude","cards":[{"front":"","back":"","topic":"Biochem 2 - Enzymes"}]}\n{"type":"topic","name":"Biochem 2 - Enzymes","mastery":2,"notes":""}\n{"type":"settings","data":{"testDate":"2027-02-12","target":520,"hours":30}}\n`);
+    await w.write(`MHUB folder\n\nmhub-data.json  Fresh copy of your MHUB data, rewritten by the app.\ninbox/          Drop .json files here; MHUB imports them when it's open or next opened, then moves them to inbox/imported/.\n\nInbox item shapes (one object or an array):\n{"type":"mistake","data":{"section":"cp|cars|bb|ps","source":"aamc|uworld|jw|mhub|other","exam":"","qnum":"","subtopic":"Kaplan chapter","passageType":"","rootCause":"","missType":"scope|trap|misread|timing|other","confidence":"confident-wrong","trapName":"","sentence":"","lesson":"(required)","heuristic":"","approach":"","group":"UWorld 28 · P3","shots":[{"file":"uw28-p3-passage.png","kind":"passage"},{"file":"uw28-p3-q14.png","kind":"question"}]}}\n(Put the screenshot files in inbox/ next to the .json. Misses with the same "group" show together; the passage screenshot only needs to be listed once per group. Imported screenshots move to shots/.)\n{"type":"score","data":{"label":"AAMC FL 2","date":"YYYY-MM-DD","source":"aamc","cp":127,"cars":126,"bb":128,"ps":129}}\n{"type":"cards","deck":"From Claude","cards":[{"front":"","back":"","topic":"Biochem 2 - Enzymes"}]}\n{"type":"topic","name":"Biochem 2 - Enzymes","mastery":2,"notes":""}\n{"type":"settings","data":{"testDate":"2027-02-12","target":520,"hours":30}}\n`);
     await w.close();
   }
   async function run(force) {
