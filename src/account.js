@@ -153,6 +153,7 @@
   }
   function friendly(err) {
     const m = (err && err.message) || '';
+    if (/failed to fetch|networkerror|load failed|fetch/i.test(m)) return navigator.onLine === false ? 'You’re offline. Connect to the internet to sign in; MHUB still works on this device meanwhile.' : 'Can’t reach the MHUB account server right now. It may be waking up: wait a minute and try again.';
     if (/invalid login/i.test(m)) return 'That email and password don’t match.';
     if (/already registered/i.test(m)) return 'There’s already an account with that email. Sign in instead.';
     if (/password/i.test(m) && /6|8|short|weak/i.test(m)) return 'Use a password with at least 8 characters.';
