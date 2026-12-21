@@ -1,6 +1,6 @@
 // MHUB offline support: keeps the app working without internet and loads fast.
 // Pages and data files: network first (so updates show up), cached copy when offline.
-const CACHE = 'mhub-v3';
+const CACHE = 'mhub-v4';
 const SHELL = ['./', 'index.html', 'app.html', 'config.js', 'questions.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -13,7 +13,8 @@ self.addEventListener('fetch', e => {
   const libs = /^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(url.hostname);
   if (!sameOrigin && !libs) return;
   if (sameOrigin && !/\/icons\//.test(url.pathname)) {
-    e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
+    // no-cache: always check with the server (cheap ETag revalidation) so updates show up right away
+    e.respondWith(fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('app.html'))));
     return;
   }
