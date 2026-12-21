@@ -9,6 +9,7 @@
   let saveTimer = null;
   const writeHooks = [];
   function touched(fullPath, deleted) { const t = Date.now(); store.__ts[fullPath] = t; if (deleted) store.__del[fullPath] = t; else delete store.__del[fullPath]; writeHooks.forEach(h => h(fullPath)); }
+  function persistNow() { clearTimeout(saveTimer); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { window.dispatchEvent(new CustomEvent('mhub-storage-full')); } }
   function persist() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -71,7 +72,7 @@
     onWrite(fn) { writeHooks.push(fn); },
     setName(n) { profile.name = n || ''; },
     owner() { return store.__owner || null; },
-    setOwner(uid) { store.__owner = uid; persist(); },
+    setOwner(uid) { store.__owner = uid; persistNow(); },
     // every local doc: [{path, data, deleted, ts}]
     allDocs() {
       const out = [];
@@ -88,7 +89,7 @@
       else { (store[c] = store[c] || {})[id] = row.data; delete store.__del[row.path]; }
       store.__ts[row.path] = row.ts;
     },
-    commit() { persist(); Object.keys(store).filter(k => !isMeta(k)).forEach(notify); listeners.forEach(l => l.fire()); },
+    commit() { persistNow(); Object.keys(store).filter(k => !isMeta(k)).forEach(notify); listeners.forEach(l => l.fire()); },
     clear() { store = { __ts: {}, __del: {} }; try { localStorage.removeItem(KEY); } catch (e) {} listeners.forEach(l => l.fire()); }
   };
   const downloads = {

@@ -198,17 +198,23 @@
     });
   }
 
+  function reloadOnce() {
+    let last = 0; try { last = +sessionStorage.getItem('mhub-reloaded') || 0; } catch (e) {}
+    if (Date.now() - last < 60000) return; // never loop
+    try { sessionStorage.setItem('mhub-reloaded', String(Date.now())); } catch (e) {}
+    location.reload();
+  }
   async function afterAuth(event, s, was) {
     if (event === 'PASSWORD_RECOVERY') return openNewPassword();
     if (event === 'SIGNED_IN' && !was) {
       closeModal();
       await askAboutDeviceData();
-      try { const r = await fullSync(); if (r && (r.pulled || r.pushed)) { toast('Signed in. Your MHUB is synced.'); setTimeout(() => location.reload(), 500); } else toast('Signed in'); }
+      try { const r = await fullSync(); if (r && (r.pulled || r.pushed)) { toast('Signed in. Your MHUB is synced.'); setTimeout(reloadOnce, 500); } else toast('Signed in'); }
       catch (e) { toast('Signed in, but sync failed. Try “Sync now”.'); }
     }
     if (event === 'INITIAL_SESSION' && s) {
       if (L.owner() === s.user.id) quickPull();
-      else { await askAboutDeviceData(); try { await fullSync(); location.reload(); } catch (e) {} }
+      else { await askAboutDeviceData(); try { await fullSync(); reloadOnce(); } catch (e) {} }
     }
   }
 
