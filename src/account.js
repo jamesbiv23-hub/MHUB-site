@@ -6,7 +6,7 @@
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase && L);
   const TABLE = 'mhub_docs';
   const LAST = 'mhub-last-sync';
-  const MHUB_VERSION = '2026.12.21-f';
+  const MHUB_VERSION = '2026.12.23-a';
   let sb = null, session = null, pushTimer = null, syncing = false, syncStart = 0;
   const pending = new Set();
   const $ = id => document.getElementById(id);

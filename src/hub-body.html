@@ -136,6 +136,19 @@ details.logger[open] summary { margin-bottom: 12px; }
 .prewrap { white-space: pre-wrap; font-size: 13.5px; margin: 2px 0; }
 .mine { border-left: 3px solid var(--accent, #3b6cf6); padding-left: 8px; }
 .pedit textarea { width: 100%; min-height: 110px; }
+.anki-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.anki-tiles > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.anki-tiles .k { font-size: 11.5px; color: var(--text-3, #888); }
+.anki-tiles .v { font-size: 20px; font-weight: 650; }
+@media (max-width: 520px) { .anki-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .anki-sec > summary { grid-template-columns: 1fr; } }
+.anki-sec { border-top: 1px solid var(--border); }
+.anki-sec > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 0; }
+.anki-sec > summary::-webkit-details-marker { display: none; }
+.anki-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 54px 44px; gap: 8px; align-items: center; font-size: 13px; padding: 5px 0; border-top: 1px dashed var(--border); }
+.anki-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mbar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.mbar > i { display: block; height: 100%; background: var(--good, #2f9e66); }
+.flag { color: var(--bad, #d9534f); font-weight: 600; }
 .shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .shots img { height: 88px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border); cursor: zoom-in; object-fit: cover; background: var(--surface); }
 .shots img:not([src]) { visibility: hidden; width: 88px; }
@@ -318,6 +331,7 @@ td.num, th.num { text-align: right; }
   <section id="panel-dash" class="stack" hidden>
     <div id="welcome"></div>
     <div class="tiles" id="tiles"></div>
+    <div class="card" id="anki-card"></div>
     <div class="card"><p class="h">Full-length score trend</p><div id="trend"></div></div>
     <div class="card" id="latest-card" hidden><p class="h">Latest test by section <span class="hint" style="display:inline">· tick = 130, the pace for 520</span></p><div id="latest-sections"></div></div>
     <div id="recurring"></div>
@@ -649,6 +663,88 @@ td.num, th.num { text-align: right; }
   function jumpToSearch(q) { state.search = q; $('f-search').value = q; state.fSection = 'all'; state.fSource = 'all'; setTab('log'); }
 
   // ---------- dashboard ----------
+  // ---------- Anki (reads progress from the Anki desktop app through the AnkiConnect add-on) ----------
+  const ANKI_URL = 'http://127.0.0.1:8765';
+  const ANKI_SEC = [['bb', /\bB\s*\/\s*B\b|bio\s*\/\s*biochem/i], ['cp', /\bC\s*\/\s*P\b|chem\s*\/\s*phys/i], ['ps', /\bP\s*\/\s*S\b|psych\s*\/\s*soc/i], ['cars', /\bCARS\b/i]];
+  async function ankiCall(action, params) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(ANKI_URL, { method: 'POST', body: JSON.stringify({ action, version: 6, params: params || {} }), signal: ctl.signal });
+      const j = await r.json(); if (j.error) throw new Error(j.error); return j.result;
+    } finally { clearTimeout(t); }
+  }
+  const ankiQ = name => '"deck:' + String(name).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\*/g, '\\*').replace(/_/g, '\\_') + '"';
+  function ankiTopic(sec, leaf) {
+    const pool = ALL_TOPICS.filter(t => t.section === sec);
+    const n = (/chapter\s*(\d+)/i.exec(leaf) || [])[1];
+    if (n && /biochem/i.test(leaf)) return (pool.find(t => t.name.startsWith('Biochem ' + n + ' -')) || {}).id || '';
+    if (n && /biolog/i.test(leaf) && !/p\s*\/\s*s/i.test(leaf)) return (pool.find(t => t.name.startsWith('Biology ' + n + ' -')) || {}).id || '';
+    const words = String(leaf).toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 4 && !/^(chemistry|physics|general|organic|biology|biological|miscellaneous|chapter|extras|unformatted|mathematics|decks?|science)$/.test(w));
+    let best = null, score = 0;
+    pool.forEach(t => { const nm = t.name.toLowerCase(); const sc = words.filter(w => nm.includes(w.slice(0, 6))).length; if (sc > score) { score = sc; best = t; } });
+    return best ? best.id : '';
+  }
+  async function ankiSync(quiet) {
+    if (state.ankiBusy) return; state.ankiBusy = true; state.ankiErr = ''; if (!quiet) renderAnki();
+    try {
+      const names = await ankiCall('deckNames');
+      const leaves = names.filter(n => n !== 'Default' && !names.some(m => m.startsWith(n + '::')));
+      const items = [];
+      leaves.forEach(leaf => { const top = leaf.split('::')[0]; const hit = ANKI_SEC.find(([, re]) => re.test(top)); if (hit) items.push({ sec: hit[0], deck: leaf, name: leaf.split('::').slice(1).filter(x => !/mcat decks?$/i.test(x)).join(' › ') || leaf }); });
+      const Q = ['', ' is:new', ' is:suspended', ' -is:suspended prop:ivl>=21', ' is:due -is:suspended', ' rated:30', ' rated:30:1', ' prop:lapses>=4 -is:suspended'];
+      const out = [];
+      for (let i = 0; i < items.length; i += 12) {
+        const chunk = items.slice(i, i + 12);
+        const res = await ankiCall('multi', { actions: chunk.flatMap(it => Q.map(q => ({ action: 'findCards', params: { query: ankiQ(it.deck) + q } }))) });
+        chunk.forEach((it, k) => {
+          const c = j => { const r = res[k * Q.length + j]; const v = r && r.result !== undefined ? r.result : r; return Array.isArray(v) ? v.length : 0; };
+          out.push({ ...it, total: c(0), fresh: c(1), susp: c(2), mature: c(3), due: c(4), rated: c(5), again: c(6), leech: c(7), topic: ankiTopic(it.sec, it.name) });
+        });
+      }
+      const today = await ankiCall('getNumCardsReviewedToday');
+      let byDay = []; try { byDay = await ankiCall('getNumCardsReviewedByDay'); } catch (e) {}
+      const days = new Map(byDay.map(([d, n]) => [d, n])); let streak = 0; const dt = new Date();
+      const key = x => x.toISOString().slice(0, 10);
+      const local = x => new Date(x.getTime() - x.getTimezoneOffset() * 6e4);
+      if (!days.get(key(local(dt)))) dt.setDate(dt.getDate() - 1);
+      while (days.get(key(local(dt)))) { streak++; dt.setDate(dt.getDate() - 1); }
+      const last14 = []; for (let i = 13; i >= 0; i--) { const x = new Date(); x.setDate(x.getDate() - i); last14.push(days.get(key(local(x))) || 0); }
+      await saveSettings({ anki: { at: new Date().toISOString(), today, streak, last14, decks: out } }, true);
+      if (!quiet) toast('Anki synced');
+    } catch (e) {
+      state.ankiErr = /abort/i.test(e.name || '') ? 'Anki took too long to answer.' : (e instanceof TypeError ? 'Can’t reach Anki. Make sure Anki is open and AnkiConnect is set up (steps below).' : String(e.message || e));
+    }
+    state.ankiBusy = false; renderAnki();
+  }
+  function renderAnki() {
+    const el = $('anki-card'); if (!el) return;
+    const A = state.settings.anki, busy = state.ankiBusy;
+    const setup = `<details class="hint" ${A ? '' : 'open'} style="margin-top:8px"><summary style="cursor:pointer">Setup / troubleshooting</summary><ol style="margin:6px 0 0 18px;padding:0;line-height:1.6">
+      <li>In Anki: Tools → Add-ons → Get Add-ons → code <b>2055492159</b> (AnkiConnect).</li>
+      <li>Select AnkiConnect → <b>Config</b>, and change the <code>webCorsOriginList</code> line to:<br><code>"webCorsOriginList": ["http://localhost", "https://jamesbiv23-hub.github.io"],</code> → Save.</li>
+      <li>Restart Anki. Keep it open, then click <b>Sync Anki</b> here. If Chrome asks to let this site reach devices on your network, click <b>Allow</b>.</li></ol></details>`;
+    const head = `<div class="spread"><p class="h" style="margin:0">Anki progress</p><span class="row" style="gap:6px">${A ? `<span class="hint">synced ${fmtAgo(A.at)}</span>` : ''}<button class="btn ghost sm" id="anki-sync"${busy ? ' disabled' : ''}>${busy ? 'Syncing…' : 'Sync Anki'}</button></span></div>${state.ankiErr ? `<p class="flag" style="margin:6px 0 0;font-size:13px">${esc(state.ankiErr)}</p>` : ''}`;
+    if (!A) { el.innerHTML = head + `<p class="hint" style="margin:8px 0 0">Connect Anki to see your due cards, streak and how mature each chapter is, by section.</p>` + setup; bindAnki(); return; }
+    const D = A.decks || [], sum = (arr, f) => arr.reduce((a, d) => a + (d[f] || 0), 0);
+    const ret = arr => { const r = sum(arr, 'rated'); return r ? Math.round(100 * (1 - sum(arr, 'again') / r)) : null; };
+    const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+    const R = ret(D);
+    const tiles = [['Due now', sum(D, 'due')], ['Reviewed today', A.today || 0], ['Streak', (A.streak || 0) + ' day' + (A.streak === 1 ? '' : 's')], ['30-day retention', R == null ? '—' : R + '%']];
+    const weak = d => (d.rated >= 15 && (1 - d.again / d.rated) < 0.85) || d.leech >= 5;
+    const secs = ['bb', 'cp', 'ps', 'cars'].filter(k => D.some(d => d.sec === k)).map(k => {
+      const ds = D.filter(d => d.sec === k).sort((a, b) => (a.name > b.name ? 1 : -1)), tot = sum(ds, 'total') - sum(ds, 'susp'), r = ret(ds), w = ds.filter(weak).length;
+      const rows = ds.map(d => { const live = d.total - d.susp, rr = d.rated ? Math.round(100 * (1 - d.again / d.rated)) : null; return `<div class="anki-row"><span class="nm">${d.topic ? `<button class="icon-btn" style="padding:0" data-goto="topics" data-topic="${esc(d.topic)}">${esc(d.name)}</button>` : esc(d.name)}${weak(d) ? ' <span class="flag">●</span>' : ''}</span><span><div class="mbar"><i style="width:${pct(d.mature, live)}%"></i></div><span class="hint">${pct(d.mature, live)}% mature</span></span><span class="hint">${rr == null ? '—' : rr + '%'}</span><span class="hint">${d.due} due</span></div>`; }).join('');
+      return `<details class="anki-sec"><summary><span>${sectionTag(k)} <span class="hint">${ds.length} decks · ${tot} cards${w ? ` · <span class="flag">${w} weak</span>` : ''}</span></span><span class="hint">${pct(sum(ds, 'mature'), tot)}% mature · ${r == null ? '—' : r + '%'} retention · ${sum(ds, 'due')} due</span></summary><div class="anki-row hint" style="border-top:0"><span>Deck</span><span>Mature</span><span>Retain</span><span>Due</span></div>${rows}</details>`;
+    }).join('');
+    el.innerHTML = head + `<div class="anki-tiles">${tiles.map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(String(v))}</div></div>`).join('')}</div>${secs || '<p class="hint">No B/B, C/P, P/S or CARS decks found.</p>'}<p class="hint" style="margin:8px 0 0">● = weak: under 85% retention in the last 30 days, or 5+ cards with 4+ lapses. Mature = interval 21+ days.</p>` + setup;
+    bindAnki();
+  }
+  function bindAnki() {
+    const b = $('anki-sync'); if (b) b.addEventListener('click', () => ankiSync(false));
+  }
+  function fmtAgo(iso) { const m = Math.round((Date.now() - new Date(iso).getTime()) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : fmtDate(iso); }
+  function maybeAutoAnki() { const A = state.settings.anki; if (A && !state.ankiBusy && !state.ankiTried && Date.now() - new Date(A.at).getTime() > 10 * 6e4) { state.ankiTried = true; ankiSync(true); } }
+
   function renderDash() {
     const M = state.mistakes, S = [...state.scores].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     renderOnboard();
@@ -660,7 +756,7 @@ td.num, th.num { text-align: right; }
     const tiles = [
       ['Days to test', d == null ? '—' : Math.max(0, d), state.settings.testDate ? fmtDate(state.settings.testDate) : 'set in Plan', 'plan'],
       ['Latest FL', latest ? total(latest) : '—', latest ? `${total(latest) >= target() ? '+' : ''}${total(latest) - target()} vs ${target()}` : 'no tests yet', 'scores'],
-      ['Cards today', state.ready ? due + fresh : '—', cards.length ? `${due} due · ${fresh} new` : 'import your Anki deck', 'cards'],
+      state.settings.anki ? ['Anki today', (state.settings.anki.decks || []).reduce((a, x) => a + (x.due || 0), 0), `due · ${state.settings.anki.today || 0} reviewed`, 'dash'] : ['Cards today', state.ready ? due + fresh : '—', cards.length ? `${due} due · ${fresh} new` : 'import your Anki deck', 'cards'],
       ['Misses logged', M.length, `${thisWeek} in the last 7 days`, 'log']
     ];
     $('tiles').innerHTML = tiles.map(([k, v, s, go]) => `<button class="tile" data-goto="${go}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${esc(s)}</div></button>`).join('');
@@ -671,6 +767,7 @@ td.num, th.num { text-align: right; }
     barList($('bars-weak'), weak.map(t => [t.id, t.misses, t.name]), k => { state.openTopic = k; setTab('topics'); }, 'Weak topics appear here as you log misses and rate topics.');
     barList($('bars-miss'), countBy(M, m => m.missType).map(([k, n]) => [k, n, MISS[k] || k]), k => jumpToSearch(MISS[k] || k));
     barList($('bars-trap'), countBy(M, m => (m.trapName || '').trim()).slice(0, 8), k => jumpToSearch(k), 'New misses get a named trap (like "true statement, wrong mechanism"). They stack up here.');
+    renderAnki(); maybeAutoAnki();
   }
   function renderTrend(S) {
     const el = $('trend');
@@ -943,7 +1040,7 @@ td.num, th.num { text-align: right; }
     const traps = countBy(state.mistakes, m => (m.trapName || '').trim() || MISS[m.missType]).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join('; ');
     const recent = [...state.mistakes].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 12).map(m => `- [${SECTIONS[m.section] ? SECTIONS[m.section].label : m.section}${topicOfMistake(m) ? ' / ' + topicOfMistake(m) : ''}] ${m.trapName ? 'Trap: ' + m.trapName + '. ' : ''}${(m.lesson || '').slice(0, 180)}`).join('\n');
     const cards = allCards();
-    return `STUDENT CONTEXT (from their MCAT Hub)\nName: ${state.name || 'the student'}\nTarget: ${target()}. Test date: ${state.settings.testDate || 'not set'}${d != null ? ` (${d} days away)` : ''}. Study hours/week: ${state.settings.hours || 'not set'}.\nPractice tests: ${S.length ? S.map(s => `${s.label} ${fmtDate(s.date)}: ${total(s)} (CP ${s.cp}, CARS ${s.cars}, BB ${s.bb}, PS ${s.ps})`).join(' | ') : 'none yet'}\nMisses logged: ${state.mistakes.length}. Most common traps: ${traps || 'none'}\nWeakest topics: ${weak || 'not enough data'}\nFlashcards: ${cards.length} total, ${cards.filter(dueNow).length} due now.\nRecent misses:\n${recent || '(none)'}`;
+    return `STUDENT CONTEXT (from their MCAT Hub)\nName: ${state.name || 'the student'}\nTarget: ${target()}. Test date: ${state.settings.testDate || 'not set'}${d != null ? ` (${d} days away)` : ''}. Study hours/week: ${state.settings.hours || 'not set'}.\nPractice tests: ${S.length ? S.map(s => `${s.label} ${fmtDate(s.date)}: ${total(s)} (CP ${s.cp}, CARS ${s.cars}, BB ${s.bb}, PS ${s.ps})`).join(' | ') : 'none yet'}\nMisses logged: ${state.mistakes.length}. Most common traps: ${traps || 'none'}\nWeakest topics: ${weak || 'not enough data'}\nFlashcards: ${cards.length} total, ${cards.filter(dueNow).length} due now.${state.settings.anki ? `\nAnki (synced ${state.settings.anki.at.slice(0, 10)}): ${state.settings.anki.today || 0} reviewed today, streak ${state.settings.anki.streak || 0}. Weak decks: ${(state.settings.anki.decks || []).filter(d => (d.rated >= 15 && d.again / d.rated > 0.15) || d.leech >= 5).map(d => d.name).slice(0, 8).join(', ') || 'none'}` : ''}\nRecent misses:\n${recent || '(none)'}`;
   }
   function tutorRules() {
     const s = state.settings, p = s.profile || {};
