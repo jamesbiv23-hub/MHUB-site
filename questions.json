@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-21",
+ "updated": "2026-12-26",
  "sets": [
   {
    "id": "bb-pkm2-x",
@@ -540,6 +540,451 @@
      "trap": "Literal reading of an analogy",
      "rule": "Ask what job the example does in the argument, not what it is literally about.",
      "id": "cars-restoration-q5"
+    }
+   ]
+  },
+  {
+   "id": "bb-hatchery-isolates",
+   "section": "bb",
+   "title": "Classifying three isolates from a fish hatchery",
+   "topic": "Biology 1 - The Cell",
+   "minutes": 10,
+   "passage": [
+    "After an outbreak at a fish hatchery, researchers isolated three infectious agents, F1, F2 and F3, each of which could be propagated only in a cultured fish cell line. Electron microscopy showed that all three were particles far smaller than a bacterium. To classify the agents, the researchers characterized their genomes and outer structures.",
+    "Nucleic acid was extracted from purified particles of each isolate. Extracted nucleic acid from every isolate initiated infection when introduced into cultured cells by transfection, so loss of this ability was used as a measure of genome damage. Portions of each extract were treated with DNase I or RNase A, endonucleases that cut within DNA or RNA strands, respectively, or with Enzyme E, an exonuclease that degrades DNA and RNA strands only by working inward from a free end. Separately, intact particles were treated with proteinase K or with a mild detergent that dissolves lipid membranes, and their infectivity was measured. The base composition of each genome was also determined (Table 1).",
+    {
+     "table": {
+      "caption": "Table 1 Effect of treatments on infectivity, and genome base composition",
+      "head": [
+       "Isolate",
+       "DNase I (extract)",
+       "RNase A (extract)",
+       "Enzyme E (extract)",
+       "Proteinase K (particles)",
+       "Detergent (particles)",
+       "Base composition (%)"
+      ],
+      "rows": [
+       [
+        "F1",
+        "Abolished",
+        "No effect",
+        "No effect",
+        "Abolished",
+        "Abolished",
+        "A 22, G 28, C 28, T 22"
+       ],
+       [
+        "F2",
+        "No effect",
+        "Abolished",
+        "Abolished",
+        "Abolished",
+        "No effect",
+        "A 30, G 19, C 27, U 24"
+       ],
+       [
+        "F3",
+        "Abolished",
+        "No effect",
+        "No effect",
+        "Abolished",
+        "No effect",
+        "A 34, G 18, C 25, T 23"
+       ]
+      ]
+     }
+    },
+    "In a second experiment, cells were infected with each isolate in the presence or absence of α-amanitin, a toxin that inhibits host RNA polymerase II. The yield of infectious particles 24 hours after infection was measured (Table 2).",
+    {
+     "table": {
+      "caption": "Table 2 Yield of infectious particles with α-amanitin, as a percentage of the yield without α-amanitin",
+      "head": [
+       "Isolate",
+       "Yield with α-amanitin (% of untreated)"
+      ],
+      "rows": [
+       [
+        "F1",
+        "3"
+       ],
+       [
+        "F2",
+        "96"
+       ],
+       [
+        "F3",
+        "5"
+       ]
+      ]
+     }
+    }
+   ],
+   "questions": [
+    {
+     "stem": "Based on Table 1, the genome of F3 is most likely:",
+     "choices": [
+      "linear double-stranded DNA.",
+      "circular double-stranded DNA.",
+      "circular single-stranded DNA.",
+      "linear single-stranded DNA."
+     ],
+     "answer": 2,
+     "skill": "Data interpretation",
+     "why": [
+      "A ≠ T (34 vs 23) and G ≠ C (18 vs 25), so the strands are not base-paired, and Enzyme E had no effect, so there are no free ends.",
+      "Enzyme E resistance does point to a circle, but the unequal A/T and G/C rule out a double strand. Only half the criteria fit.",
+      "DNase sensitivity and thymine mean DNA; non-complementary base composition means single-stranded; resistance to an end-dependent exonuclease means no free ends, so circular.",
+      "The composition fits single-stranded DNA, but a linear strand has free ends, and Enzyme E would have destroyed it."
+     ],
+     "trap": "Only half the criterion tested (circular checked, strandedness not)",
+     "rule": "Read three columns before naming a genome: DNA or RNA (nuclease, T vs U), single or double (A = T and G = C?), linear or circular (exonuclease).",
+     "id": "bb-hatchery-isolates-q1"
+    },
+    {
+     "stem": "The effect of detergent on F1 particles most likely indicates that F1:",
+     "choices": [
+      "is surrounded by a lipid envelope that it needs to infect cells.",
+      "has no protein capsid around its genome.",
+      "has a cell wall that is disrupted by detergent.",
+      "carries an RNA genome that detergent exposes to degradation."
+     ],
+     "answer": 0,
+     "skill": "Concept application",
+     "why": [
+      "The passage defines the detergent as dissolving lipid membranes. Losing infectivity means F1 needs a lipid envelope, which enveloped viruses take from host membranes.",
+      "Proteinase K also abolished F1's infectivity, which fits essential surface proteins. Nothing here shows a missing capsid.",
+      "Viruses have no cell walls, and detergent targets lipid, not wall polymers.",
+      "F1's genome is DNA (DNase-sensitive, contains T), and the detergent was applied to particles, not to genomes."
+     ],
+     "trap": "Cell chosen for a non-cellular description",
+     "rule": "Use the passage's own definition of the reagent: detergent kills infectivity = lipid envelope required.",
+     "id": "bb-hatchery-isolates-q2"
+    },
+    {
+     "stem": "The finding that nucleic acid extracted from F2 initiated infection without any viral proteins suggests that the F2 genome:",
+     "choices": [
+      "must first be copied into DNA by reverse transcriptase.",
+      "is double-stranded RNA that host enzymes unwind.",
+      "is negative-sense RNA that must be copied by a polymerase packaged in the particle.",
+      "can be translated directly by host ribosomes."
+     ],
+     "answer": 3,
+     "skill": "Concept application",
+     "why": [
+      "A retrovirus needs its own packaged reverse transcriptase, so its naked RNA would not start an infection.",
+      "A ≠ U (30 vs 24) and G ≠ C (19 vs 27), so the RNA is single-stranded.",
+      "A negative-sense genome needs a polymerase carried in the particle; naked RNA alone would fail.",
+      "Naked RNA can start infection only if it works as mRNA right away: a positive-sense genome that host ribosomes translate into its own polymerase."
+     ],
+     "trap": "Plausible mechanism the data rules out",
+     "rule": "Naked RNA is infectious only if it is positive-sense. Negative-sense and retroviral genomes need an enzyme packaged in the particle.",
+     "id": "bb-hatchery-isolates-q3"
+    },
+    {
+     "stem": "Which conclusion is best supported by Table 2?",
+     "choices": [
+      "F2 depends more on host RNA polymerase II than F1 or F3 does.",
+      "F1 and F3 rely on host RNA polymerase II, whereas F2 replicates largely without it.",
+      "α-amanitin directly degrades DNA genomes but not RNA genomes.",
+      "All three isolates require host RNA polymerase II equally."
+     ],
+     "answer": 1,
+     "skill": "Data interpretation",
+     "why": [
+      "This runs opposite to the data: F2 kept 96% of its yield, so it depends least on the polymerase.",
+      "Blocking host RNA polymerase II cut F1 and F3 yields to 3% and 5% but left F2 at 96%. The DNA isolates need the host enzyme to make mRNA; the RNA isolate does not.",
+      "The passage says α-amanitin inhibits RNA polymerase II. Nothing shows it degrades nucleic acid.",
+      "The yields differ more than 30-fold between F2 and the other two."
+     ],
+     "trap": "Claim runs opposite to the numbers",
+     "rule": "Say the direction out loud first: a high % of untreated yield means the drug had little effect, so the virus does not need the target.",
+     "id": "bb-hatchery-isolates-q4"
+    },
+    {
+     "stem": "Which additional condition would best show that Enzyme E's lack of effect on F1 and F3 extracts was not caused by the enzyme failing to act on DNA?",
+     "choices": [
+      "Treating F2 extract with Enzyme E",
+      "Treating F1 extract with DNase I at a higher concentration",
+      "Treating a known linear DNA molecule with Enzyme E under the same conditions",
+      "Treating intact F3 particles with Enzyme E"
+     ],
+     "answer": 2,
+     "skill": "Research design",
+     "why": [
+      "This was already done. It shows that Enzyme E is active on RNA, not on DNA.",
+      "This tests DNase I, not Enzyme E.",
+      "If Enzyme E degrades a linear DNA of known structure in the same buffer, it is active on DNA, so its failure on F1 and F3 must reflect their lack of free ends.",
+      "Intact particles would protect the genome from the enzyme, which adds a new variable instead of isolating enzyme activity."
+     ],
+     "trap": "Positive control for the wrong molecule",
+     "rule": "A positive control uses a sample known to give the effect, of the same kind (here DNA) as the samples in question.",
+     "id": "bb-hatchery-isolates-q5"
+    },
+    {
+     "stem": "Which feature would distinguish all three isolates from a bacterial pathogen of fish?",
+     "choices": [
+      "They lack ribosomes of their own and must use the host cell's to make proteins.",
+      "Their genomes contain no protein-coding genes.",
+      "Each particle contains both DNA and RNA genomes.",
+      "They are enclosed by a peptidoglycan layer."
+     ],
+     "answer": 0,
+     "skill": "Concept application",
+     "why": [
+      "Viruses have no ribosomes, which is why the isolates grow only inside cultured cells. Bacteria have their own 70S ribosomes.",
+      "F2's RNA works as mRNA, and the DNA isolates make mRNA with host polymerase II (Table 2), so they encode proteins. A genome with no protein-coding genes describes a viroid.",
+      "Each isolate has one type of nucleic acid. Having both DNA and RNA is a feature of cells, not viruses.",
+      "Peptidoglycan is a bacterial cell-wall feature, so it describes the pathogen being contrasted, not the isolates."
+     ],
+     "trap": "Cellular or viroid feature attributed to a virus",
+     "rule": "Virus: one type of nucleic acid, protein coat, no ribosomes. Viroid: naked RNA, no protein-coding genes. Bacterium: both DNA and RNA, ribosomes, wall.",
+     "id": "bb-hatchery-isolates-q6"
+    }
+   ]
+  },
+  {
+   "id": "cars-language-archives",
+   "section": "cars",
+   "title": "Archives and the survival of languages",
+   "topic": "CARS - Social science",
+   "minutes": 10,
+   "passage": [
+    "When the last fluent speaker of a language dies, linguists often say that the language has died with her. The phrase is meant as an elegy, but it hides an assumption worth examining: that a language is nothing more than the competence of its speakers. On this view, which I will call the speaker view, the dictionaries, grammars and recordings that documentary linguists assemble are at best memorials. They preserve the evidence of a language much as a herbarium preserves pressed flowers: useful for study, but no longer alive.",
+    "The linguist Ingrid Halvorsen, in her early work, pressed this view hard. Documentation, she argued, can record what a language was but cannot keep it in use, and money spent on archives is money not spent on the classrooms and households where a language is actually passed on. Her followers have since gone further, concluding that documentation is not merely insufficient but harmful, since a complete archive allows governments to declare the work finished. Halvorsen herself never drew that conclusion. In her later essays she described archives as seed banks that a community might one day draw on, though she continued to insist that they could not replace transmission from one speaker to the next.",
+    "The speaker view has real force. A grammar does not order coffee or scold a child, and a language that no one uses for such small purposes is, in a meaningful sense, dormant. Yet the history of revival complicates the picture. Several communities have returned languages to daily use after decades in which no one spoke them as a first language, and in each case written records, often made by outsiders with quite different purposes, supplied the vocabulary and structures that living memory had lost. The revived language is not identical to the one that was recorded. New speakers pronounce it differently, coin words for things its last speakers never saw, and simplify forms they find awkward. But to call it a different language would be to apply a standard that no living language meets, since every language changes from one generation to the next.",
+    "What follows, I suggest, is that the choice between archive and classroom is a false one, though not for the reason documentation's defenders usually give. They tend to claim that an archive preserves a language intact. It does not. What it preserves is a possibility: material that a future community may take up, reshape and make its own, or may leave untouched. Whether that possibility is realized depends entirely on people the archivist will never meet. The archive's value, then, is real but conditional, and those who build archives should resist describing their work as rescue. A language is saved, if it is saved at all, by its next speakers."
+   ],
+   "questions": [
+    {
+     "stem": "The central thesis of the passage is that:",
+     "choices": [
+      "documenting endangered languages is harmful, because it lets governments treat the work as finished.",
+      "language archives have real value, but only as a resource that future speakers may or may not take up.",
+      "a complete archive preserves a language intact even after its last speaker dies.",
+      "the speaker view is correct that a language without fluent speakers cannot be revived."
+     ],
+     "answer": 1,
+     "skill": "Foundations of comprehension",
+     "why": [
+      "This is the view of Halvorsen's followers, which the author reports but does not adopt.",
+      "Paragraph 4 states it: the archive preserves a possibility, and its value is real but conditional on future speakers.",
+      "The author says outright that an archive does not preserve a language intact; that is the defenders' claim.",
+      "Paragraph 3 describes revivals that succeeded, which complicates the speaker view rather than confirming it."
+     ],
+     "trap": "Someone else's view presented as the author's",
+     "rule": "Find the author's own markers (\"I suggest\", \"What follows\") and separate them from the positions the author describes.",
+     "id": "cars-language-archives-q1"
+    },
+    {
+     "stem": "According to the passage, Halvorsen in her later essays held that archives:",
+     "choices": [
+      "are harmful, because a complete archive lets governments declare the work done.",
+      "take money that would be better spent on classrooms and households.",
+      "preserve a language intact for future generations.",
+      "may serve as a resource for a community but cannot replace transmission between speakers."
+     ],
+     "answer": 3,
+     "skill": "Foundations of comprehension",
+     "why": [
+      "Her followers drew this conclusion; the passage says Halvorsen herself never did.",
+      "This is her early argument, not the later position the stem asks about.",
+      "No one in the passage credits Halvorsen with this. It is closest to the documentation defenders' claim, which the author rejects.",
+      "The later essays call archives seed banks a community might draw on while still insisting they cannot replace transmission."
+     ],
+     "trap": "Voice/label swap (Halvorsen vs. her followers, early vs. late)",
+     "rule": "Tag each choice with whose claim it is and when (early Halvorsen, later Halvorsen, followers, defenders) before judging it. Answer only for the voice and time in the stem.",
+     "id": "cars-language-archives-q2"
+    },
+    {
+     "stem": "The author would agree with all of the following statements EXCEPT:",
+     "choices": [
+      "A revived language should be counted as a different language from the one that was recorded.",
+      "Every language changes from one generation to the next.",
+      "Records made by outsiders have helped some communities revive their languages.",
+      "A language that no one uses for everyday purposes is, in a sense, dormant."
+     ],
+     "answer": 0,
+     "skill": "Reasoning within the text",
+     "why": [
+      "The author rejects this: calling it a different language would apply a standard no living language meets. This is the one statement the author would deny.",
+      "Paragraph 3 states it as the reason for that rejection.",
+      "Paragraph 3 says records made by outsiders supplied lost vocabulary and structures.",
+      "This is the author's concession to the speaker view, and a concession still counts as agreement."
+     ],
+     "trap": "NOT/EXCEPT flip (a concession read as disagreement)",
+     "rule": "Mark each choice Y or N for \"would the author say this?\" and pick the lone N. A concession the author grants is still a Y.",
+     "id": "cars-language-archives-q3"
+    },
+    {
+     "stem": "The comparison to a herbarium in the first paragraph serves mainly to:",
+     "choices": [
+      "show that the author considers documentation worthless.",
+      "suggest that languages, like plants, can be regrown from preserved specimens.",
+      "illustrate the speaker view's claim that records keep evidence of a language without keeping it alive.",
+      "argue that linguists should study languages the way botanists study plants."
+     ],
+     "answer": 2,
+     "skill": "Reasoning within the text",
+     "why": [
+      "The author introduces the image to describe the speaker view and later argues that archives have real value.",
+      "Pressed flowers cannot be regrown. The image stresses that the specimens are no longer alive, which is the opposite point.",
+      "The sentence sets out the speaker view: records preserve evidence, useful for study but no longer alive.",
+      "The comparison is about what records preserve, not about scientific method."
+     ],
+     "trap": "Function attributed to the wrong voice",
+     "rule": "Ask whose position an image or example illustrates before asking what it means.",
+     "id": "cars-language-archives-q4"
+    },
+    {
+     "stem": "Which situation is most analogous to the author's view of what a language archive preserves?",
+     "choices": [
+      "A seed bank stores seeds that are guaranteed to produce plants identical to their parents whenever they are planted.",
+      "A photograph records exactly how a building looked before it was demolished.",
+      "A museum displays recordings of a language's last speaker so that visitors can learn about the culture.",
+      "A composer's unfinished sketches are kept in a library; they matter only if later musicians choose to perform and adapt them, and the results will not be what the composer would have written."
+     ],
+     "answer": 3,
+     "skill": "Reasoning beyond the text",
+     "why": [
+      "The guarantee and the identical result contradict the author's point that the value is conditional and the outcome reshaped. Only the seed bank image matches, not the structure.",
+      "An exact record of a lost object matches the defenders' claim of intact preservation, which the author rejects.",
+      "This shares the nouns (recordings, last speaker) but treats the record as an exhibit to look at, not material for future users to take up.",
+      "Same structure: stored material whose value depends on unknown later people taking it up, who will change it as they use it."
+     ],
+     "trap": "Surface-feature match on an analogy",
+     "rule": "Write the structure in a few words first (\"stored material → value depends on later users who reshape it\"), then match the structure, not the nouns.",
+     "id": "cars-language-archives-q5"
+    },
+    {
+     "stem": "Which finding, if true, would most weaken the author's argument that a revived language should not be called a different language from the one recorded?",
+     "choices": [
+      "New speakers of revived languages often coin words for modern technology.",
+      "Revived languages differ from their recorded forms far more than any naturally transmitted language has differed between two consecutive generations.",
+      "Some archives made by outsiders contain errors in transcription.",
+      "Governments have sometimes reduced funding for language programs after an archive was completed."
+     ],
+     "answer": 1,
+     "skill": "Reasoning beyond the text",
+     "why": [
+      "The author already grants that new speakers coin words. This is consistent with the argument.",
+      "The argument depends on revival change being like ordinary generational change. If revival change is far larger, the claim that no living language meets the standard no longer protects revived languages.",
+      "Minor errors don't address whether the revived language is the same language.",
+      "This bears on the followers' claim about harm, not on the identity of revived languages."
+     ],
+     "trap": "Relevant to the passage, not to the argument named",
+     "rule": "Find the premise the argument rests on (here, revival change equals normal change) and pick the choice that attacks that premise.",
+     "id": "cars-language-archives-q6"
+    }
+   ]
+  },
+  {
+   "id": "cp-fluids-mixed",
+   "section": "cp",
+   "title": "Fluids: buoyancy, pressure and flow",
+   "topic": "Physics 4 - Fluids",
+   "minutes": 8,
+   "passage": [],
+   "questions": [
+    {
+     "stem": "A wooden block with a density of 600 kg/m³ floats in an oil with a density of 800 kg/m³. What fraction of the block's volume is submerged?",
+     "choices": [
+      "0.60",
+      "0.75",
+      "0.80",
+      "1.33"
+     ],
+     "answer": 1,
+     "skill": "Concept application",
+     "why": [
+      "0.60 is the fraction submerged in water (600/1000), not in this oil.",
+      "A floating object displaces its own weight of fluid, so the fraction submerged = ρ(object)/ρ(fluid) = 600/800 = 0.75.",
+      "0.80 is the oil's density relative to water, which is not the quantity asked for.",
+      "1.33 = 800/600 is the ratio inverted. A floating object can't be more than fully submerged."
+     ],
+     "trap": "Ratio inverted or wrong fluid",
+     "rule": "Floating: fraction submerged = ρ(object)/ρ(fluid), always ≤ 1.",
+     "id": "cp-fluids-mixed-q1"
+    },
+    {
+     "stem": "A diver is 15 m below the surface of seawater (density 1025 kg/m³). Approximately what is the absolute pressure on the diver? (Atmospheric pressure ≈ 1.0 × 10⁵ Pa; g ≈ 10 m/s².)",
+     "choices": [
+      "1.0 × 10⁵ Pa",
+      "1.5 × 10⁵ Pa",
+      "2.0 × 10⁵ Pa",
+      "2.5 × 10⁵ Pa"
+     ],
+     "answer": 3,
+     "skill": "Concept application",
+     "why": [
+      "This is atmospheric pressure alone, the pressure at the surface.",
+      "This is gauge pressure only: ρgh = 1025 × 10 × 15 ≈ 1.5 × 10⁵ Pa.",
+      "This would correspond to a depth of about 10 m.",
+      "Absolute = P(atm) + ρgh ≈ 1.0 × 10⁵ + 1.5 × 10⁵ = 2.5 × 10⁵ Pa."
+     ],
+     "trap": "Gauge vs absolute pressure",
+     "rule": "Absolute pressure = atmospheric + ρgh. Gauge pressure is ρgh alone.",
+     "id": "cp-fluids-mixed-q2"
+    },
+    {
+     "stem": "An arteriole constricts so that its radius decreases by 20%. If the pressure difference across it and the blood's viscosity stay the same, the volume flow rate becomes approximately what percentage of its original value?",
+     "choices": [
+      "41%",
+      "51%",
+      "64%",
+      "80%"
+     ],
+     "answer": 0,
+     "skill": "Concept application",
+     "why": [
+      "In Poiseuille flow, Q ∝ r⁴, so Q(new)/Q(old) = (0.8)⁴ = 0.41, about 41%.",
+      "51% = (0.8)³, the wrong exponent.",
+      "64% = (0.8)², which treats flow as proportional to cross-sectional area.",
+      "80% treats flow as proportional to radius."
+     ],
+     "trap": "Wrong exponent (area instead of r⁴)",
+     "rule": "Laminar flow through a tube at fixed ΔP: Q ∝ r⁴, so small changes in radius have large effects.",
+     "id": "cp-fluids-mixed-q3"
+    },
+    {
+     "stem": "In a hydraulic lift, the small piston has an area of 0.010 m² and the large piston an area of 0.50 m². A 200 N force pushes the small piston down 25 cm. What force does the fluid exert on the large piston, and how far does the large piston rise? (Ignore friction and piston weight.)",
+     "choices": [
+      "200 N; 0.5 cm",
+      "200 N; 25 cm",
+      "10,000 N; 0.5 cm",
+      "10,000 N; 25 cm"
+     ],
+     "answer": 2,
+     "skill": "Concept application",
+     "why": [
+      "Pascal's principle transmits pressure, not force, so the force on the larger piston is multiplied.",
+      "Neither the force nor the distance changes in this choice, so the 50× area ratio is ignored entirely.",
+      "F₂ = F₁ × (A₂/A₁) = 200 × 50 = 10,000 N. Volume is conserved: d₂ = 25 cm/50 = 0.5 cm. Check: work in = 200 × 0.25 = 50 J = 10,000 × 0.005 = work out.",
+      "This multiplies force without trading distance, which would create energy (2500 J out for 50 J in)."
+     ],
+     "trap": "Force multiplied without trading distance",
+     "rule": "Hydraulics: pressure is equal on both sides, so force scales with area and distance scales with 1/area. Work in = work out.",
+     "id": "cp-fluids-mixed-q4"
+    },
+    {
+     "stem": "An open water tank has a small hole in its side 5.0 m below the water surface. Approximately how fast does water exit the hole? (g ≈ 9.8 m/s².)",
+     "choices": [
+      "7.0 m/s",
+      "9.9 m/s",
+      "14 m/s",
+      "49 m/s"
+     ],
+     "answer": 1,
+     "skill": "Concept application",
+     "why": [
+      "7.0 m/s = √(gh) = √49, which drops the factor of 2.",
+      "Torricelli: v = √(2gh) = √(2 × 9.8 × 5.0) = √98 ≈ 9.9 m/s, the same speed as an object falling 5.0 m.",
+      "14 m/s would need a depth of about 10 m.",
+      "49 = gh with no square root, which also has the wrong units for speed."
+     ],
+     "trap": "Dropped factor or square root",
+     "rule": "Efflux speed v = √(2gh), the same as free fall from the surface to the hole.",
+     "id": "cp-fluids-mixed-q5"
     }
    ]
   }
